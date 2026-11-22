@@ -6,7 +6,7 @@
   "description": "Nutri JM — dieta, macros e composição corporal no navegador.",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "test:tela": "node --test --test-concurrency=1 tests/tela.test.mjs"
+    "test:tela": "node --test --test-concurrency=1 tests/tela.test.mjs tests/fluxo.test.mjs"
   },
   "devDependencies": {
     "axe-core": "4.10.3",

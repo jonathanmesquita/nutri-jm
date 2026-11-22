@@ -64,7 +64,7 @@ Abra `http://localhost:8000`. O service worker só se registra em `https:` ou em
 ```bash
 npm test               # lógica: cálculos, alimentos, dieta, corpo, medicação, compras, backup
 npm ci && npx playwright install chromium   # uma vez, para os testes de tela
-npm run test:tela      # 11 rotas em 320, 390 e 1440 px, axe, offline e lista do cache
+npm run test:tela      # 11 rotas em 320, 390 e 1440 px, axe, offline, lista do cache e o fluxo de backup
 ```
 
 `npm test` precisa só de Node 20+. `test:tela` abre o app no Chromium com os cabeçalhos reais do
@@ -122,7 +122,7 @@ assets/js/tela-compras.js  tela da aba Compras
 assets/js/backup.js      exportar, conferir e importar o backup JSON, sem DOM — testado
 assets/icons/            ícones do app (32, 192, 512, apple-touch) e a arte original
 favicon.ico              16, 32 e 48 px
-tests/                   node --test (lógica: *.test.js; tela, axe e offline: tela.test.mjs)
+tests/                   node --test (lógica: *.test.js; tela, axe e offline: tela.test.mjs; fluxo de uso e backup: fluxo.test.mjs)
 ```
 
 ### Ícone
