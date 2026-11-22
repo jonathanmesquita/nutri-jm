@@ -7,8 +7,8 @@
 > As informações apresentadas pelo aplicativo são registros e estimativas. Elas não
 > substituem avaliação de nutricionista, médico ou outro profissional de saúde.
 
-**Endereço:** https://nutri.jm.dev.br · **Versão:** 0.9.0 (pré-produção) · **Licença:** [MIT](LICENSE) · **Estado:** V1 da
-especificação completa, em validação para a v1.0.0
+**Endereço:** https://nutri.jm.dev.br · **Versão:** 1.0.0 · **Licença:** [MIT](LICENSE) · **Estado:** V1 da
+especificação completa
 
 ## Problema
 
