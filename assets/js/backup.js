@@ -7,7 +7,7 @@
 import { validarPerfil } from "./calculations.js";
 import { normalizarDieta } from "./diet.js";
 import { normalizarLista } from "./shopping.js";
-import { normalizar as normalizarMedicacao } from "./meds.js";
+import { validarBackupMedicacao } from "./meds.js";
 import { validarMedicao } from "./body.js";
 import { validarAlimento } from "./foods.js";
 
@@ -105,8 +105,9 @@ export function lerBackup(texto, hoje = new Date()) {
     dados.compras = normalizarLista(d.compras);
   }
   if ("medicacao" in d) {
-    if (!d.medicacao || typeof d.medicacao !== "object") return falha("Os dados de medicação do backup estão corrompidos.");
-    dados.medicacao = normalizarMedicacao(d.medicacao);
+    const erro = validarBackupMedicacao(d.medicacao, hoje);
+    if (erro) return falha("Medicação: " + erro);
+    dados.medicacao = d.medicacao;
   }
   return { ok: true, dados, resumo: resumo(dados), exportadoEm: typeof bruto.exportadoEm === "string" ? bruto.exportadoEm : null };
 }

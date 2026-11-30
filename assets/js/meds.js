@@ -66,6 +66,63 @@ export function normalizar(bruto) {
   };
 }
 
+/*
+ * Validação estrita de backup: não descarta registros nem altera valores.
+ * Histórico de canetas removidas continua válido.
+ */
+export function validarBackupMedicacao(bruto, agora = new Date()) {
+  const objeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  const texto = (v) => typeof v === "string" && v.trim().length > 0;
+  const positivo = (v) => Number.isFinite(v) && v > 0;
+  const data = (v, comHora = false) => typeof v === "string" &&
+    (comHora ? /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) : /^\d{4}-\d{2}-\d{2}$/.test(v)) &&
+    paraData(v) !== null;
+  if (!objeto(bruto) || bruto.versao !== 1 || !objeto(bruto.config)) return "Estrutura ou versão inválida.";
+  const { intervaloDias, avisoDoses } = bruto.config;
+  if ((intervaloDias !== null && !positivo(intervaloDias)) || !Number.isFinite(avisoDoses) || avisoDoses < 0) {
+    return "Configuração inválida.";
+  }
+
+  for (const grupo of ["canetas", "aplicacoes", "sintomas"]) {
+    if (!Array.isArray(bruto[grupo])) return "Lista de " + grupo + " inválida.";
+    const ids = new Set();
+    for (const [i, item] of bruto[grupo].entries()) {
+      if (!objeto(item) || !texto(item.id) || ids.has(item.id)) return grupo + ": identificador inválido ou duplicado no registro " + (i + 1) + ".";
+      ids.add(item.id);
+    }
+  }
+
+  if (bruto.canetas.filter((c) => c.ativa === true).length > 1) return "Mais de uma caneta em uso.";
+  for (const [i, c] of bruto.canetas.entries()) {
+    if (!texto(c.nome) || typeof c.apresentacao !== "string" || !Object.hasOwn(APRESENTACOES, c.apresentacao) || typeof c.ativa !== "boolean" ||
+        (c.abertaEm != null && c.abertaEm !== "" && !data(c.abertaEm)) ||
+        (c.validade != null && c.validade !== "" && !data(c.validade)) ||
+        (c.lote != null && typeof c.lote !== "string") || Object.keys(validarCaneta(c)).length) {
+      return "Caneta inválida no registro " + (i + 1) + ".";
+    }
+  }
+  for (const [i, a] of bruto.aplicacoes.entries()) {
+    const fora = a.canetaId === null;
+    if ((!fora && !texto(a.canetaId)) || !data(a.dataHora, true) ||
+        paraData(a.dataHora).getTime() > agora.getTime() + 60000 ||
+        typeof a.local !== "string" || !Object.hasOwn(LOCAIS, a.local) ||
+        (a.doseMg !== null && (!positivo(a.doseMg) || a.doseMg > 100)) ||
+        (fora ? a.volumeMl !== 0 : (!positivo(a.volumeMl) || a.volumeMl > 10 || a.doseMg === null))) {
+      return "Aplicação inválida no registro " + (i + 1) + ".";
+    }
+  }
+  for (const [i, s] of bruto.sintomas.entries()) {
+    if (!data(s.data) || !Array.isArray(s.itens) || !s.itens.length ||
+        s.itens.some((k) => typeof k !== "string" || !Object.hasOwn(SINTOMAS, k)) ||
+        new Set(s.itens).size !== s.itens.length ||
+        (s.itens.includes("nenhum") && s.itens.length > 1) ||
+        typeof s.observacao !== "string" || s.observacao.length > 280) {
+      return "Sintomas inválidos no registro " + (i + 1) + ".";
+    }
+  }
+  return null;
+}
+
 /* ---------- datas (sempre no horário local) ---------- */
 
 /* "AAAA-MM-DD" ou "AAAA-MM-DDTHH:MM" → Date local, ou null se não for uma data que existe. */
