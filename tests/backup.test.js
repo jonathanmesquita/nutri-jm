@@ -132,3 +132,57 @@ test("falha persistente de restauração não é informada como sucesso", () => 
   destino.set = (k, v) => ++chamadas > 1 ? false : set(k, v);
   assert.equal(importar(destino, { perfil: { nome: "novo" }, dieta: { refeicoes: [] } }), false);
 });
+
+/* Fixtures fictícias: validação estrutural, não orientação médica. */
+const medicacaoTeste = () => ({
+  versao: 1, config: { intervaloDias: null, avisoDoses: 1 },
+  canetas: [{ id: "c1", nome: "Teste", apresentacao: "multidose", volumeTotalMl: 2, volumePorDoseMl: 0.5, doseMg: 5, ativa: true }],
+  aplicacoes: [{ id: "a1", canetaId: "c1", dataHora: "2026-11-15T08:00", local: "coxa-direita", doseMg: 5, volumeMl: 0.5 }],
+  sintomas: [{ id: "s1", data: "2026-11-15", itens: ["nenhum"], observacao: "" }]
+});
+const lerMedicacao = (medicacao) => lerBackup(JSON.stringify({ app: "nutri-jm", versao: 1, dados: { medicacao } }), HOJE);
+
+test("backup de medicação válido preserva os valores sem normalização", () => {
+  const m = medicacaoTeste();
+  const r = lerMedicacao(m);
+  assert.equal(r.ok, true, r.erro);
+  assert.deepEqual(r.dados.medicacao, m);
+});
+test("histórico de caneta removida e registro fora do estoque são preservados", () => {
+  const m = medicacaoTeste();
+  m.canetas = [];
+  m.aplicacoes.push({ id: "a2", canetaId: null, dataHora: "2026-11-16T08:00", local: "coxa-esquerda", doseMg: null, volumeMl: 0 });
+  const r = lerMedicacao(m);
+  assert.equal(r.ok, true, r.erro);
+  assert.deepEqual(r.dados.medicacao, m);
+});
+test("backup recusa estrutura de medicação inválida", () => {
+  for (const m of [null, [], {}, { ...medicacaoTeste(), versao: 2 }, { ...medicacaoTeste(), aplicacoes: null }]) {
+    const r = lerMedicacao(m);
+    assert.equal(r.ok, false);
+    assert.match(r.erro, /Medicação/);
+  }
+});
+test("backup recusa registros inconsistentes sem descartá-los silenciosamente", () => {
+  const casos = [
+    m => { m.config.intervaloDias = -1; },
+    m => { m.canetas[0].nome = 42; },
+    m => { m.canetas[0].volumeTotalMl = "2"; },
+    m => { m.canetas.push({ ...m.canetas[0] }); },
+    m => { m.canetas.push({ ...m.canetas[0], id: "c2" }); },
+    m => { m.aplicacoes[0].volumeMl = -1; },
+    m => { m.aplicacoes[0].doseMg = "5"; },
+    m => { m.aplicacoes[0].dataHora = "2099-01-01T08:00"; },
+    m => { m.aplicacoes[0].local = "constructor"; },
+    m => { m.aplicacoes.push({ ...m.aplicacoes[0] }); },
+    m => { m.sintomas[0].itens = ["nenhum", "azia"]; },
+    m => { m.sintomas[0].itens = ["desconhecido"]; }
+  ];
+  for (const alterar of casos) {
+    const m = medicacaoTeste();
+    alterar(m);
+    const r = lerMedicacao(m);
+    assert.equal(r.ok, false, String(alterar));
+    assert.match(r.erro, /Medicação/);
+  }
+});
