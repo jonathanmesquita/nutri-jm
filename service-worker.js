@@ -65,15 +65,22 @@ self.addEventListener("activate", (evento) => {
 self.addEventListener("fetch", (evento) => {
   const pedido = evento.request;
   if (pedido.method !== "GET" || new URL(pedido.url).origin !== self.location.origin) return;
-  let chave = pedido.url;
+  const url = new URL(pedido.url);
+  url.hash = "";
   if (pedido.mode === "navigate") {
-    const url = new URL(chave);
-    url.search = "";
-    if (URLS.has(url.href)) chave = url.href;
+    const raiz = new URL("./", self.registration.scope);
+    const index = new URL("./index.html", self.registration.scope);
+    if (url.pathname === raiz.pathname || url.pathname === index.pathname) {
+      evento.respondWith((async () => {
+        const cache = await caches.open(VERSAO);
+        return (await cache.match(index.href)) ?? (await cache.match(raiz.href)) ?? fetch(pedido);
+      })());
+      return;
+    }
   }
-  if (!URLS.has(chave)) return;
+  if (!URLS.has(url.href)) return;
   evento.respondWith((async () => {
     const cache = await caches.open(VERSAO);
-    return (await cache.match(chave)) ?? fetch(pedido);
+    return (await cache.match(url.href)) ?? fetch(pedido);
   })());
 });
