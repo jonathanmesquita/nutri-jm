@@ -5,7 +5,7 @@
  * das páginas controladas pela versão anterior.
  */
 
-const VERSAO = "nutrijm-v13";
+const VERSAO = "nutrijm-v14";
 
 const ARQUIVOS = [
   "./",

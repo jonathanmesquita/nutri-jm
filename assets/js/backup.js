@@ -26,8 +26,9 @@ export function nomeArquivo(agora = new Date()) {
 export function exportar(storage, agora = new Date()) {
   const dados = {};
   for (const chave of CHAVES) {
-    const v = storage.get(chave);
-    if (v !== null && v !== undefined) dados[chave] = v;
+    const leitura = storage.read(chave);
+    if (!leitura.ok) throw new Error("Não foi possível ler todos os dados para exportar.");
+    if (leitura.exists) dados[chave] = leitura.value;
   }
   return { app: APP_BACKUP, versao: VERSAO_BACKUP, exportadoEm: agora.toISOString(), dados };
 }
@@ -51,7 +52,7 @@ export function resumo(dados) {
  */
 export function lerBackup(texto, hoje = new Date()) {
   if (typeof texto !== "string" || !texto.trim()) return { ok: false, erro: "O arquivo está vazio." };
-  if (texto.length > TAMANHO_MAXIMO) return { ok: false, erro: "Arquivo grande demais para um backup do Nutri JM (máximo 5 MB)." };
+  if (texto.length > TAMANHO_MAXIMO || new TextEncoder().encode(texto).byteLength > TAMANHO_MAXIMO) return { ok: false, erro: "Arquivo grande demais para um backup do Nutri JM (máximo 5 MB)." };
   let bruto;
   try {
     bruto = JSON.parse(texto);
@@ -81,8 +82,8 @@ export function lerBackup(texto, hoje = new Date()) {
   if ("alimentos" in d) {
     if (!Array.isArray(d.alimentos)) return falha("Os alimentos cadastrados no backup estão corrompidos.");
     for (const a of d.alimentos) {
-      if (!a || typeof a.id !== "string" || Object.keys(validarAlimento(a)).length) {
-        return falha(`Alimento cadastrado inválido no backup: ${a?.nome ?? "sem nome"}.`);
+      if (!a || typeof a.id !== "string" || typeof a.nome !== "string" || typeof a.categoria !== "string" || Object.keys(validarAlimento(a)).length) {
+        return falha("Alimento cadastrado inválido no backup.");
       }
     }
     dados.alimentos = d.alimentos;
@@ -151,5 +152,13 @@ export function importar(storage, dados) {
 }
 
 export function apagarTudo(storage) {
-  for (const chave of CHAVES) storage.remove(chave);
+  let ok = true;
+  for (const chave of CHAVES) {
+    if (!storage.remove(chave)) ok = false;
+  }
+  for (const chave of CHAVES) {
+    const leitura = storage.read(chave);
+    if (!leitura.ok || leitura.exists) ok = false;
+  }
+  return ok;
 }

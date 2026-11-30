@@ -292,3 +292,54 @@ test("falha de armazenamento em compras e dieta não confirma alteração não g
     await context.close();
   }
 });
+
+test("controles de privacidade: exportação local e exclusão verificável", async () => {
+  const { page, context } = await abrir("hoje", { viewport: { width: 390, height: 844 } });
+  try {
+    await page.getByRole("button", { name: "Ver com perfil de demonstração" }).click();
+    await page.getByRole("heading", { name: "Hoje", exact: true }).waitFor();
+    await page.goto(base + "/#configuracoes");
+    const perfil = await lerDado(page, "perfil");
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Exportar backup (JSON)" }).click()
+    ]);
+    assert.match(download.suggestedFilename(), /^nutri-jm-backup-.*\.json$/);
+    const arquivo = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
+    assert.equal(arquivo.app, "nutri-jm");
+    assert.deepEqual(arquivo.dados.perfil, perfil);
+    assert.match(await page.locator("#backup-status").textContent(), /não é criptografado/);
+    await page.evaluate(() => localStorage.setItem("outra-chave-qa", "preservar"));
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: "Apagar todos os meus dados" }).click();
+    await page.getByRole("button", { name: "Ver com perfil de demonstração" }).waitFor();
+    assert.equal(await lerDado(page, "perfil"), null);
+    assert.equal(await page.evaluate(() => localStorage.getItem("outra-chave-qa")), "preservar");
+  } finally {
+    await context.close();
+  }
+});
+
+test("exclusão bloqueada não redireciona nem confirma sucesso", async () => {
+  const { page, context } = await abrir("hoje", { viewport: { width: 390, height: 844 } });
+  try {
+    await page.getByRole("button", { name: "Ver com perfil de demonstração" }).click();
+    await page.getByRole("heading", { name: "Hoje", exact: true }).waitFor();
+    await page.goto(base + "/#configuracoes");
+    const perfil = await lerDado(page, "perfil");
+    await page.evaluate(() => {
+      const remover = Storage.prototype.removeItem;
+      Storage.prototype.removeItem = function (k) {
+        if (k === "nutrijm:perfil") throw new DOMException("Bloqueado", "SecurityError");
+        return remover.call(this, k);
+      };
+    });
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: "Apagar todos os meus dados" }).click();
+    assert.match(await page.locator("#backup-status").textContent(), /Não foi possível confirmar a exclusão/);
+    assert.deepEqual(await lerDado(page, "perfil"), perfil);
+    assert.equal(new URL(page.url()).hash, "#configuracoes");
+  } finally {
+    await context.close();
+  }
+});
