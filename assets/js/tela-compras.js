@@ -29,9 +29,13 @@ export function criarTelaCompras({ h, storage }) {
     let lista = normalizarLista(storage.get(CHAVE));
 
     function salvar(nova, foco, mensagem = "") {
+      if (!storage.set(CHAVE, nova)) {
+        desenhar(foco, "Não foi possível salvar neste navegador (armazenamento bloqueado ou cheio). Nenhuma alteração desta operação foi confirmada.");
+        return false;
+      }
       lista = nova;
-      storage.set(CHAVE, nova);
       desenhar(foco, mensagem);
+      return true;
     }
 
     function cartaoGerar() {
