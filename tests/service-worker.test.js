@@ -8,12 +8,12 @@ const versao = fonte.match(/const VERSAO = "([^"]+)"/)[1];
 const origem = "https://nutri.example";
 const css = origem + "/assets/css/style.css";
 
-function ambiente({ resposta, rede = async () => { throw new Error("offline"); } } = {}) {
+function ambiente({ resposta, pagina, rede = async () => { throw new Error("offline"); } } = {}) {
   const eventos = new Map();
   const chamadas = { baixados: [], abertos: [], removidos: [], claim: 0, rede: [] };
   const cache = {
     async addAll(pedidos) { chamadas.baixados = Array.from(pedidos); },
-    async match(chave) { return chave === css ? resposta : undefined; }
+    async match(chave) { return chave === css ? resposta : chave === origem + "/index.html" ? pagina : undefined; }
   };
   const self = {
     registration: { scope: origem + "/" },
@@ -90,4 +90,14 @@ test("ignora outros domínios, POST, recursos desconhecidos e query de asset nã
   assert.equal(a.requisitar(origem + "/nao-existe.js"), undefined);
   assert.equal(a.requisitar(css + "?versao=outra"), undefined);
   assert.deepEqual(a.chamadas.abertos, []);
+});
+
+test("navegação offline para rotas hash e parâmetros usa o HTML da versão instalada", async () => {
+  const pagina = new Response("<html>Nutri JM</html>", { headers: { "Content-Type": "text/html" } });
+  const a = ambiente({ pagina });
+  for (const caminho of ["/", "/#dieta", "/?origem=pwa#corpo", "/index.html#compras"]) {
+    assert.equal(await a.requisitar(origem + caminho, { mode: "navigate" }), pagina);
+  }
+  assert.equal(a.requisitar(origem + "/nao-existe", { mode: "navigate" }), undefined);
+  assert.deepEqual(a.chamadas.rede, []);
 });
