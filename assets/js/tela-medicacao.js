@@ -98,9 +98,13 @@ export function criarTelaMedicacao({ h, storage }) {
     let canetaEditando = null;
 
     function salvar(novo, foco, mensagem = "") {
+      if (!storage.set(CHAVE, novo)) {
+        desenhar(foco, "Não foi possível salvar neste navegador (armazenamento bloqueado ou cheio). Nenhuma alteração desta operação foi confirmada.");
+        return false;
+      }
       estado = novo;
-      storage.set(CHAVE, novo);
       desenhar(foco, mensagem);
+      return true;
     }
 
     /* ---------- início ---------- */
