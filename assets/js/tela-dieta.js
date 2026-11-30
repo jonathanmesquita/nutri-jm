@@ -53,9 +53,14 @@ export function criarTelaDieta({ h, numero, storage, avisoSaude, lerPerfil, resu
     const buscaAberta = { refeicao: null, texto: "" };
 
     function salvar(nova, focoId) {
+      if (!storage.set(CHAVE_DIETA, nova)) {
+        desenhar();
+        aviso("Não foi possível salvar neste navegador (armazenamento bloqueado ou cheio). Nenhuma alteração desta operação foi confirmada.");
+        return false;
+      }
       dieta = nova;
-      storage.set(CHAVE_DIETA, nova);
       desenhar(focoId);
+      return true;
     }
 
     function aviso(mensagem) {
@@ -185,7 +190,7 @@ export function criarTelaDieta({ h, numero, storage, avisoSaude, lerPerfil, resu
                     const nova = adicionarItem(dieta, refeicao.id, { alimentoId: a.id, quantidade, unidade });
                     const item = nova.refeicoes.find((r) => r.id === refeicao.id).itens.at(-1);
                     buscaAberta.refeicao = null;
-                    salvar(nova, `q-${item.id}`);
+                    if (!salvar(nova, `q-${item.id}`)) return;
                     aviso(`${a.nome} adicionado a ${refeicao.nome}. Ajuste a quantidade.`);
                   }
                 },
@@ -292,7 +297,7 @@ export function criarTelaDieta({ h, numero, storage, avisoSaude, lerPerfil, resu
                 class: "botao botao-perigo",
                 onclick: () => {
                   if (refeicao.itens.length && !window.confirm(`Remover “${refeicao.nome}” e os ${refeicao.itens.length} alimento(s) dela?`)) return;
-                  salvar(removerRefeicao(dieta, refeicao.id), "nova-refeicao");
+                  if (!salvar(removerRefeicao(dieta, refeicao.id), "nova-refeicao")) return;
                   aviso(`${refeicao.nome} removida.`);
                 }
               },
@@ -433,7 +438,7 @@ export function criarTelaDieta({ h, numero, storage, avisoSaude, lerPerfil, resu
                     type: "button",
                     class: "botao",
                     onclick: () => {
-                      salvar(diaDeExemplo(), "titulo-tela");
+                      if (!salvar(diaDeExemplo(), "titulo-tela")) return;
                       aviso("Dia de exemplo carregado. É fictício: edite ou remova à vontade.");
                     }
                   },
