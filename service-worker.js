@@ -4,7 +4,7 @@
  * na ativação e o novo é baixado inteiro.
  */
 
-const VERSAO = "nutrijm-v9";
+const VERSAO = "nutrijm-v10";
 
 const ARQUIVOS = [
   "./",

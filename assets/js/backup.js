@@ -112,14 +112,39 @@ export function lerBackup(texto, hoje = new Date()) {
 }
 
 /*
- * Grava o backup já conferido. Substitui tudo: chave que não está no backup é apagada,
- * para o navegador ficar igual ao que foi exportado. Devolve false se o navegador recusar.
+ * Grava o backup já conferido. Antes de alterar qualquer chave, guarda o estado
+ * anterior. Em caso de falha, tenta desfazer as operações bem-sucedidas.
+ * localStorage não oferece transações entre chaves: a restauração pode falhar
+ * se o armazenamento continuar indisponível. Devolve false em qualquer falha.
  */
 export function importar(storage, dados) {
-  for (const chave of CHAVES) storage.remove(chave);
-  for (const [chave, valor] of Object.entries(dados)) {
-    if (!CHAVES.includes(chave)) continue;
-    if (!storage.set(chave, valor)) return false;
+  const anterior = new Map();
+  for (const chave of CHAVES) {
+    const leitura = storage.read(chave);
+    if (!leitura.ok) return false;
+    anterior.set(chave, leitura);
+  }
+
+  const alteradas = [];
+  const restaurar = () => {
+    for (const chave of alteradas.reverse()) {
+      const antiga = anterior.get(chave);
+      if (antiga.exists) storage.set(chave, antiga.value);
+      else storage.remove(chave);
+    }
+    return false;
+  };
+
+  // Gravar primeiro evita apagar os dados antigos antes de tentar importar.
+  for (const chave of CHAVES) {
+    if (!Object.hasOwn(dados, chave)) continue;
+    if (!storage.set(chave, dados[chave])) return restaurar();
+    alteradas.push(chave);
+  }
+  for (const chave of CHAVES) {
+    if (Object.hasOwn(dados, chave) || !anterior.get(chave).exists) continue;
+    if (!storage.remove(chave)) return restaurar();
+    alteradas.push(chave);
   }
   return true;
 }

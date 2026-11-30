@@ -16,6 +16,18 @@ export const storage = {
     }
   },
 
+  /* Leitura estrita para operações que não podem confundir erro com ausência. */
+  read(chave) {
+    try {
+      const bruto = localStorage.getItem(PREFIXO + chave);
+      return bruto === null
+        ? { ok: true, exists: false }
+        : { ok: true, exists: true, value: JSON.parse(bruto) };
+    } catch {
+      return { ok: false };
+    }
+  },
+
   set(chave, valor) {
     try {
       localStorage.setItem(PREFIXO + chave, JSON.stringify(valor));
@@ -28,8 +40,9 @@ export const storage = {
   remove(chave) {
     try {
       localStorage.removeItem(PREFIXO + chave);
+      return true;
     } catch {
-      /* nada a fazer */
+      return false;
     }
   }
 };

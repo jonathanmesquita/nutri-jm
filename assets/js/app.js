@@ -528,14 +528,14 @@ function blocoDados() {
       `Importar o backup${quando}?\n\n` +
         `Perfil: ${r.perfil ? "sim" : "não"} · refeições: ${r.refeicoes} · medições: ${r.medicoes} · ` +
         `alimentos cadastrados: ${r.alimentosProprios} · itens de compra: ${r.itensDeCompra} · canetas: ${r.canetas} · aplicações: ${r.aplicacoes}\n\n` +
-        "Os dados atuais deste navegador serão substituídos."
+        "Os dados atuais deste navegador serão substituídos. Guarde um backup anterior em local seguro antes de continuar."
     );
     if (!confirmar) {
       status.textContent = "Importação cancelada. Nada mudou.";
       return;
     }
     if (!importar(storage, lido.dados)) {
-      status.textContent = "O navegador não deixou gravar tudo (armazenamento cheio ou bloqueado).";
+      status.textContent = "Importação interrompida: o navegador recusou uma operação. Confira seus dados; se necessário, restaure o backup anterior. Não foi possível garantir a restauração completa.";
       return;
     }
     irPara(lido.dados.perfil ? "hoje" : "configuracoes");
