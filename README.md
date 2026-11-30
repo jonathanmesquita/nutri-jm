@@ -306,4 +306,14 @@ O `service-worker.js` vai com `Cache-Control: no-cache`, para a versão nova che
 **Ao acrescentar algo que venha de fora** (fonte, CDN, API), a CSP bloqueia — é o esperado.
 Libere só aquele endereço, na diretiva certa, e nunca com `'unsafe-inline'` ou `*`.
 
-Os dados ficam no `localStorage` do aparelho. Não há servidor, login nem envio de dado.
+Os registros ficam no `localStorage` do navegador. Não há backend de dados, login nem código de rastreamento no aplicativo. A hospedagem pode registrar metadados de acesso ao site, como endereço IP e horário. A CSP permite recursos da própria origem e não substitui auditoria de segurança.
+
+### Privacidade e limites
+
+- O Nutri JM não criptografa o armazenamento local nem o backup JSON. Pessoas com acesso ao perfil do navegador ou ao arquivo exportado podem ler os registros.
+- Evite usar dispositivos compartilhados. Proteja o aparelho e os arquivos de backup; não publique backups reais no GitHub.
+- Exportar exige leitura bem-sucedida de todas as chaves. Se falhar, o aplicativo interrompe a exportação em vez de gerar backup incompleto.
+- A exclusão tenta remover e verificar todas as chaves do app; informa falha se não puder confirmar. Não remove arquivos baixados, cópias externas ou dados de outros sites.
+- O navegador pode apagar o armazenamento local; mantenha backups em local seguro.
+- O limite de importação é 5 MiB de arquivo UTF-8; a interface verifica o tamanho antes da leitura.
+- A aplicação não constitui um prontuário clínico nem uma ferramenta de recomendação de tratamento. Não há garantia de proteção contra acesso ao dispositivo, extensões maliciosas ou comprometimento da origem.
