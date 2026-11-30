@@ -81,7 +81,13 @@ Nenhuma. O app não tem servidor nem segredo.
 Vercel, em https://nutri.jm.dev.br. `vercel.json` define os cabeçalhos de
 segurança e o `Cache-Control: no-cache` do `service-worker.js`. **Ao mudar qualquer arquivo
 listado no service worker, suba `VERSAO` em `service-worker.js`**, ou quem já abriu o app fica
-na versão antiga. O teste de tela confere que a lista está completa, não que a versão subiu.
+na versão antiga. O cache da versão instalada não é sobrescrito por um deploy posterior.
+A atualização aguarda o fechamento de todas as páginas controladas pela versão anterior
+(incluindo a PWA instalada); reabra o app para usar a nova versão. A ativação remove apenas
+caches versionados do Nutri JM e não mexe no `localStorage`. Arquivos fora da lista não são
+interceptados, e um recurso ausente não recebe HTML como resposta. Se o navegador expulsar
+um arquivo do cache, a rede é a última tentativa: isso não garante isolamento absoluto.
+O teste de tela confere que a lista está completa, não que a versão subiu.
 
 ## Roadmap
 
