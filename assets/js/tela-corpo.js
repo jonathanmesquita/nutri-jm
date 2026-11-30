@@ -69,9 +69,13 @@ export function criarTelaCorpo({ h, storage, avisoSaude, lerPerfil, salvarPerfil
     let editando = null; // id da medição em edição
 
     function salvarLista(lista, foco, mensagem) {
+      if (!storage.set(CHAVE_MEDICOES, lista)) {
+        desenhar(foco, "Não foi possível salvar neste navegador (armazenamento bloqueado ou cheio). Nenhuma alteração desta operação foi confirmada.");
+        return false;
+      }
       medicoes = lista;
-      storage.set(CHAVE_MEDICOES, lista);
       desenhar(foco, mensagem);
+      return true;
     }
 
     /* ---------- última medição e avatar ---------- */
@@ -124,7 +128,10 @@ export function criarTelaCorpo({ h, storage, avisoSaude, lerPerfil, salvarPerfil
           id: "alternar-avatar",
           "aria-pressed": mostrar ? "true" : "false",
           onclick: () => {
-            storage.set(CHAVE_PREFERENCIAS, { ...prefs, avatar: !mostrar });
+            if (!storage.set(CHAVE_PREFERENCIAS, { ...prefs, avatar: !mostrar })) {
+              desenhar("alternar-avatar", "Não foi possível salvar neste navegador (armazenamento bloqueado ou cheio). Nenhuma alteração desta operação foi confirmada.");
+              return;
+            }
             desenhar("alternar-avatar");
           }
         },
@@ -244,20 +251,24 @@ export function criarTelaCorpo({ h, storage, avisoSaude, lerPerfil, salvarPerfil
           return;
         }
 
+        const lista = salvarMedicao(medicoes, medicao);
+        if (!storage.set(CHAVE_MEDICOES, lista)) {
+          geral.textContent = "Não foi possível salvar neste navegador (armazenamento bloqueado ou cheio). Nenhuma alteração desta operação foi confirmada.";
+          return;
+        }
+        medicoes = lista;
+        let mensagem = "Medição salva.";
         if (perfil && atualizarPerfil.checked) {
-          salvarPerfil({
+          const ok = salvarPerfil({
             ...perfil,
             peso: medicao.peso,
             altura: medicao.altura ?? perfil.altura,
             tmbMedida: medicao.tmbMedida ?? perfil.tmbMedida
           });
+          mensagem = ok ? "Medição salva e perfil atualizado." : "Medição salva, mas o perfil não foi atualizado. Confira as Configurações.";
         }
         editando = null;
-        salvarLista(
-          salvarMedicao(medicoes, medicao),
-          "t-ultima",
-          perfil && atualizarPerfil.checked ? "Medição salva e perfil atualizado." : "Medição salva."
-        );
+        desenhar("t-ultima", mensagem);
       });
 
       return h(

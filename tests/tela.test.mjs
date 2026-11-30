@@ -207,3 +207,88 @@ test("worker ativo usa somente seu cache de versão e não altera dados locais",
     await context.close();
   }
 });
+
+/* Fluxos de ponta a ponta com dados fictícios, em contexto isolado. */
+async function lerDado(page, chave) {
+  return page.evaluate((k) => JSON.parse(localStorage.getItem("nutrijm:" + k)), chave);
+}
+
+test("perfil de demonstração e dieta persistem; compras geradas mantêm situação após recarga", async () => {
+  const { page, context, erros } = await abrir("hoje", { viewport: { width: 390, height: 844 } });
+  try {
+    await page.getByRole("button", { name: "Ver com perfil de demonstração" }).click();
+    await page.getByRole("heading", { name: "Hoje", exact: true }).waitFor();
+    const perfil = await lerDado(page, "perfil");
+    assert.ok(perfil && perfil.nome);
+    await page.goto(base + "/#dieta");
+    await page.getByRole("button", { name: "Preencher com um dia de exemplo" }).click();
+    const dieta = await lerDado(page, "dieta");
+    assert.equal(dieta.refeicoes.length, 4);
+    assert.ok(dieta.refeicoes.every((r) => r.itens.length));
+    await page.goto(base + "/#compras");
+    await page.locator("#cp-dias").fill("7");
+    await page.getByRole("button", { name: "Gerar lista" }).click();
+    const lista = await lerDado(page, "compras");
+    assert.ok(lista.itens.length > 0);
+    const item = lista.itens[0];
+    await page.locator("#st-" + item.id).selectOption("comprado");
+    await page.reload();
+    await page.locator("#st-" + item.id).waitFor();
+    assert.equal(await page.locator("#st-" + item.id).inputValue(), "comprado");
+    assert.deepEqual(await lerDado(page, "perfil"), perfil);
+    assert.deepEqual(await lerDado(page, "dieta"), dieta);
+    assert.deepEqual(await violacoesAxe(page), []);
+    assert.deepEqual(erros, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test("compras: inclusão, erro de duplicidade e exclusão realmente persistem", async () => {
+  const { page, context } = await abrir("compras", { viewport: { width: 390, height: 844 } });
+  try {
+    await page.locator("#cp-nome").fill("Item fictício QA");
+    await page.getByRole("button", { name: "Adicionar", exact: true }).click();
+    const lista = await lerDado(page, "compras");
+    assert.equal(lista.itens.length, 1);
+    await page.locator("#cp-nome").fill("Item fictício QA");
+    await page.getByRole("button", { name: "Adicionar", exact: true }).click();
+    assert.match(await page.locator("#cp-nome-erro").textContent(), /já está na lista/);
+    assert.deepEqual(await lerDado(page, "compras"), lista);
+    await page.getByRole("button", { name: "Tirar Item fictício QA da lista" }).click();
+    assert.equal((await lerDado(page, "compras")).itens.length, 0);
+  } finally {
+    await context.close();
+  }
+});
+
+test("falha de armazenamento em compras e dieta não confirma alteração não gravada", async () => {
+  const { page, context } = await abrir("compras", { viewport: { width: 390, height: 844 } });
+  try {
+    await page.locator("#cp-nome").fill("Item existente QA");
+    await page.getByRole("button", { name: "Adicionar", exact: true }).click();
+    const antes = await lerDado(page, "compras");
+    await page.evaluate(() => {
+      const gravar = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) {
+        if (k === "nutrijm:compras" || k === "nutrijm:dieta") throw new DOMException("Quota", "QuotaExceededError");
+        return gravar.call(this, k, v);
+      };
+    });
+    await page.locator("#cp-nome").fill("Item não gravado QA");
+    await page.getByRole("button", { name: "Adicionar", exact: true }).click();
+    assert.match(await page.locator("#compras-aviso").textContent(), /Não foi possível salvar/);
+    assert.deepEqual(await lerDado(page, "compras"), antes);
+    assert.equal(await page.getByRole("button", { name: "Tirar Item não gravado QA da lista" }).count(), 0);
+
+    await page.goto(base + "/#dieta");
+    const dietaAntes = await lerDado(page, "dieta");
+    await page.locator("#nova-refeicao").fill("Refeição não gravada QA");
+    await page.getByRole("button", { name: "Adicionar refeição" }).click();
+    assert.match(await page.locator("#dieta-aviso").textContent(), /Não foi possível salvar/);
+    assert.deepEqual(await lerDado(page, "dieta"), dietaAntes);
+    assert.equal(await page.getByRole("heading", { name: "Refeição não gravada QA", exact: true }).count(), 0);
+  } finally {
+    await context.close();
+  }
+});
