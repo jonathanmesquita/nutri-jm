@@ -1,10 +1,11 @@
 /*
  * Cache dos arquivos estáticos para abrir offline depois do primeiro acesso.
  * Ao mudar qualquer arquivo listado, suba a VERSAO: o cache antigo é apagado
- * na ativação e o novo é baixado inteiro.
+ * na ativação e o novo é baixado inteiro. A atualização aguarda o fechamento
+ * das páginas controladas pela versão anterior.
  */
 
-const VERSAO = "nutrijm-v11";
+const VERSAO = "nutrijm-v12";
 
 const ARQUIVOS = [
   "./",
@@ -36,30 +37,50 @@ const ARQUIVOS = [
   "./data/default-data.js"
 ];
 
+/* Cada versão tem sua própria lista de URLs e cache. */
+const URLS = new Set(ARQUIVOS.map((arquivo) => new URL(arquivo, self.registration.scope).href));
+
 self.addEventListener("install", (evento) => {
-  evento.waitUntil(caches.open(VERSAO).then((cache) => cache.addAll(ARQUIVOS)));
-  self.skipWaiting();
+  evento.waitUntil(caches.open(VERSAO).then((cache) =>
+    cache.addAll(ARQUIVOS.map((arquivo) =>
+      new Request(new URL(arquivo, self.registration.scope), { cache: "reload" })
+    ))
+  ));
+  // Sem skipWaiting: as páginas abertas continuam com a versão anterior.
 });
 
 self.addEventListener("activate", (evento) => {
-  evento.waitUntil(
-    caches.keys().then((chaves) => Promise.all(chaves.filter((c) => c !== VERSAO).map((c) => caches.delete(c))))
-  );
-  self.clients.claim();
+  evento.waitUntil((async () => {
+    const chaves = await caches.keys();
+    await Promise.all(chaves.filter((c) => /^nutrijm-v\d+$/.test(c) && c !== VERSAO).map((c) => caches.delete(c)));
+    await self.clients.claim();
+  })());
 });
 
-/* Rede primeiro (sempre a versão mais nova quando há internet); sem rede, o cache. */
+/*
+ * Cache primeiro apenas para os arquivos da versão instalada. Não sobrescreve
+ * o cache com recursos de um deploy posterior. Se houver perda de cache, a
+ * rede é a última tentativa; não devolve HTML no lugar de JS/CSS.
+ */
 self.addEventListener("fetch", (evento) => {
-  if (evento.request.method !== "GET") return;
-  evento.respondWith(
-    fetch(evento.request)
-      .then((resposta) => {
-        const copia = resposta.clone();
-        if (resposta.ok && new URL(evento.request.url).origin === self.location.origin) {
-          caches.open(VERSAO).then((cache) => cache.put(evento.request, copia));
-        }
-        return resposta;
-      })
-      .catch(() => caches.match(evento.request).then((r) => r || caches.match("./index.html")))
-  );
+  const pedido = evento.request;
+  if (pedido.method !== "GET" || new URL(pedido.url).origin !== self.location.origin) return;
+  const url = new URL(pedido.url);
+  url.hash = "";
+  if (pedido.mode === "navigate") {
+    const raiz = new URL("./", self.registration.scope);
+    const index = new URL("./index.html", self.registration.scope);
+    if (url.pathname === raiz.pathname || url.pathname === index.pathname) {
+      evento.respondWith((async () => {
+        const cache = await caches.open(VERSAO);
+        return (await cache.match(index.href)) ?? (await cache.match(raiz.href)) ?? fetch(pedido);
+      })());
+      return;
+    }
+  }
+  if (!URLS.has(url.href)) return;
+  evento.respondWith((async () => {
+    const cache = await caches.open(VERSAO);
+    return (await cache.match(url.href)) ?? fetch(pedido);
+  })());
 });

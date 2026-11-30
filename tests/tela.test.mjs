@@ -180,3 +180,30 @@ test("o service worker lista todo arquivo do app e só os que existem", () => {
   }
   assert.deepEqual(doApp.filter((a) => !listados.includes(a)), [], "arquivo do app fora do cache offline");
 });
+
+test("worker ativo usa somente seu cache de versão e não altera dados locais", async () => {
+  const context = await navegador.newContext();
+  const { page } = await abrir("hoje", { context });
+  try {
+    await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then((r) => r?.active?.state === "activated"), null, { timeout: 10000 });
+    await page.reload();
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 10000 });
+    const versao = fs.readFileSync(path.join(RAIZ, "service-worker.js"), "utf8").match(/const VERSAO = "([^"]+)"/)[1];
+    const resultado = await page.evaluate(async (nome) => {
+      const url = new URL("./assets/css/style.css", location.href).href;
+      const cache = await caches.open(nome);
+      await cache.put(url, new Response("/* cache instalado */", { headers: { "Content-Type": "text/css" } }));
+      const outro = await caches.open("outro-cache-teste");
+      await outro.put(url, new Response("/* outro cache */"));
+      localStorage.setItem("nutrijm:preferencias", JSON.stringify({ avatar: false }));
+      return {
+        css: await (await fetch(url)).text(),
+        preferencias: localStorage.getItem("nutrijm:preferencias")
+      };
+    }, versao);
+    assert.equal(resultado.css, "/* cache instalado */");
+    assert.equal(resultado.preferencias, JSON.stringify({ avatar: false }));
+  } finally {
+    await context.close();
+  }
+});
