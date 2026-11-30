@@ -219,7 +219,10 @@ export function criarTelaAlimentos({ h, numero, storage, avisoSaude }) {
                 class: "botao botao-perigo",
                 onclick: () => {
                   if (!window.confirm(`Apagar “${a.nome}” dos seus alimentos?`)) return;
-                  storage.set(CHAVE_PROPRIOS, proprios().filter((x) => x.id !== a.id));
+                  if (!storage.set(CHAVE_PROPRIOS, proprios().filter((x) => x.id !== a.id))) {
+                    contagem.textContent = "Não foi possível salvar neste navegador (armazenamento bloqueado ou cheio). Nenhuma alteração desta operação foi confirmada.";
+                    return;
+                  }
                   estado.selecionado = null;
                   areaCalculadora.hidden = true;
                   mostrarResultados();
