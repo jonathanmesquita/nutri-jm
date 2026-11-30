@@ -15,7 +15,8 @@ function memoria(inicial = {}) {
   return {
     get: (k, padrao = null) => (m.has(k) ? JSON.parse(m.get(k)) : padrao),
     set: (k, v) => (m.set(k, JSON.stringify(v)), true),
-    remove: (k) => m.delete(k),
+    read: (k) => m.has(k) ? { ok: true, exists: true, value: JSON.parse(m.get(k)) } : { ok: true, exists: false },
+    remove: (k) => (m.delete(k), true),
     chaves: () => [...m.keys()].sort()
   };
 }
@@ -94,4 +95,40 @@ test("apagar tudo remove só as chaves do app", () => {
 
 test("resumo de backup vazio", () => {
   assert.deepEqual(Object.values(resumo({})), [0, 0, 0, 0, 0, 0, 0]);
+});
+
+test("falha de leitura impede qualquer alteração", () => {
+  const destino = cheio();
+  const antes = exportar(destino, HOJE);
+  const read = destino.read;
+  destino.read = (k) => k === "dieta" ? { ok: false } : read(k);
+  assert.equal(importar(destino, { perfil: { nome: "novo" } }), false);
+  assert.deepEqual(exportar(destino, HOJE), antes);
+});
+
+test("falha de gravação restaura chaves alteradas e preserva as demais", () => {
+  const destino = memoria({ perfil: { nome: "anterior" }, compras: { itens: [] }, lixo: 1 });
+  const antes = exportar(destino, HOJE);
+  const set = destino.set;
+  destino.set = (k, v) => k === "medicoes" ? false : set(k, v);
+  assert.equal(importar(destino, { perfil: { nome: "novo" }, dieta: { refeicoes: [] }, medicoes: [] }), false);
+  assert.deepEqual(exportar(destino, HOJE), antes);
+  assert.equal(destino.get("lixo"), 1);
+});
+
+test("falha ao remover chave restaura valores escritos e removidos antes da falha", () => {
+  const destino = memoria({ perfil: { nome: "anterior" }, dieta: { refeicoes: [] }, compras: { itens: [] } });
+  const antes = exportar(destino, HOJE);
+  const remove = destino.remove;
+  destino.remove = (k) => k === "compras" ? false : remove(k);
+  assert.equal(importar(destino, { perfil: { nome: "novo" } }), false);
+  assert.deepEqual(exportar(destino, HOJE), antes);
+});
+
+test("falha persistente de restauração não é informada como sucesso", () => {
+  const destino = memoria({ perfil: { nome: "anterior" } });
+  const set = destino.set;
+  let chamadas = 0;
+  destino.set = (k, v) => ++chamadas > 1 ? false : set(k, v);
+  assert.equal(importar(destino, { perfil: { nome: "novo" }, dieta: { refeicoes: [] } }), false);
 });
