@@ -15,7 +15,7 @@ import { criarTelaCorpo, lerMedicoes, dataBr } from "./tela-corpo.js";
 import { ultimaMedicao } from "./body.js";
 import { criarTelaMedicacao } from "./tela-medicacao.js";
 import { criarTelaCompras } from "./tela-compras.js";
-import { exportar, nomeArquivo, lerBackup, importar, apagarTudo } from "./backup.js";
+import { exportar, nomeArquivo, lerBackup, importar, apagarTudo, CHAVES, TAMANHO_MAXIMO } from "./backup.js";
 import { totaisDia, resumoDiario, ROTULO_ESTADO } from "./diet.js";
 import {
   APP,
@@ -492,23 +492,37 @@ function telaConfiguracoes() {
 
 function blocoDados() {
   const status = h("p", { class: "nota", id: "backup-status", role: "status" });
-  const temDados = Boolean(lerPerfil()) || ["dieta", "medicoes", "compras", "medicacao", "alimentos"].some((k) => storage.get(k));
+  const temDados = CHAVES.some((k) => {
+    const leitura = storage.read(k);
+    return !leitura.ok || leitura.exists;
+  });
 
   const baixar = () => {
-    const conteudo = JSON.stringify(exportar(storage), null, 2);
+    let conteudo;
+    try {
+      conteudo = JSON.stringify(exportar(storage), null, 2);
+    } catch {
+      status.textContent = "Não foi possível exportar todos os dados. Nenhum backup foi criado.";
+      return;
+    }
     const url = URL.createObjectURL(new Blob([conteudo], { type: "application/json" }));
     const link = h("a", { href: url, download: nomeArquivo() });
     document.body.append(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    status.textContent = `Backup baixado: ${nomeArquivo()}. Guarde num lugar seguro: ele tem seus dados de saúde.`;
+    status.textContent = `Download solicitado: ${nomeArquivo()}. O arquivo não é criptografado e contém dados pessoais. Guarde em local seguro.`;
   };
 
   const arquivo = h("input", { id: "backup-arquivo", type: "file", accept: "application/json,.json", "aria-describedby": "backup-ajuda" });
   arquivo.addEventListener("change", async () => {
     const f = arquivo.files?.[0];
     if (!f) return;
+    arquivo.value = "";
+    if (f.size > TAMANHO_MAXIMO) {
+      status.textContent = "Backup não importado: arquivo maior que 5 MB.";
+      return;
+    }
     let texto;
     try {
       texto = await f.text();
@@ -516,8 +530,13 @@ function blocoDados() {
       status.textContent = "Não foi possível ler o arquivo.";
       return;
     }
-    const lido = lerBackup(texto);
-    arquivo.value = "";
+    let lido;
+    try {
+      lido = lerBackup(texto);
+    } catch {
+      status.textContent = "Backup não importado: estrutura inválida.";
+      return;
+    }
     if (!lido.ok) {
       status.textContent = `Backup não importado: ${lido.erro}`;
       return;
@@ -545,7 +564,8 @@ function blocoDados() {
     "section",
     { class: "cartao", "aria-labelledby": "t-dados" },
     h("h2", { id: "t-dados" }, "Dados deste navegador"),
-    h("p", {}, "Tudo fica salvo só aqui, sem conta e sem servidor. Para levar para outro aparelho ou não perder nada, faça um backup."),
+    h("p", {}, "Os registros ficam neste navegador, sem conta e sem envio ao servidor do aplicativo. O armazenamento local e os backups JSON não são criptografados pelo Nutri JM. Quem tiver acesso ao navegador ou ao arquivo pode ler os dados. Evite dispositivos compartilhados e guarde o backup em local seguro."),
+    h("p", { class: "nota" }, "Limpar os dados do navegador pode apagar seus registros. Apagar os dados pelo app não apaga arquivos de backup que você já baixou. O provedor de hospedagem pode registrar acessos ao site."),
     h(
       "div",
       { class: "acoes" },
@@ -570,7 +590,10 @@ function blocoDados() {
               class: "botao botao-perigo",
               onclick: () => {
                 if (!window.confirm("Apagar TODOS os dados do Nutri JM neste navegador (perfil, dieta, medições, compras e medicação)? Faça um backup antes, se quiser guardar.")) return;
-                apagarTudo(storage);
+                if (!apagarTudo(storage)) {
+                  status.textContent = "Não foi possível confirmar a exclusão de todos os dados. Alguns registros podem permanecer. Tente novamente ou remova os dados deste site nas configurações do navegador.";
+                  return;
+                }
                 irPara("hoje");
               }
             },

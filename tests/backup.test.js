@@ -103,6 +103,7 @@ test("falha de leitura impede qualquer alteração", () => {
   const read = destino.read;
   destino.read = (k) => k === "dieta" ? { ok: false } : read(k);
   assert.equal(importar(destino, { perfil: { nome: "novo" } }), false);
+  destino.read = read;
   assert.deepEqual(exportar(destino, HOJE), antes);
 });
 
@@ -185,4 +186,39 @@ test("backup recusa registros inconsistentes sem descartá-los silenciosamente",
     assert.equal(r.ok, false, String(alterar));
     assert.match(r.erro, /Medicação/);
   }
+});
+
+test("exportação não cria backup parcial quando uma chave não pode ser lida", () => {
+  const s = cheio();
+  const read = s.read;
+  s.read = (k) => k === "medicacao" ? { ok: false } : read(k);
+  assert.throws(() => exportar(s, HOJE), /ler todos os dados/);
+});
+test("exclusão retorna sucesso somente depois de confirmar todas as chaves", () => {
+  const s = cheio();
+  s.set("externo", 1);
+  assert.equal(apagarTudo(s), true);
+  assert.deepEqual(s.chaves(), ["externo"]);
+});
+test("exclusão parcial é informada e as demais chaves ainda são removidas", () => {
+  const s = cheio();
+  const remove = s.remove;
+  s.remove = (k) => k === "medicacao" ? false : remove(k);
+  assert.equal(apagarTudo(s), false);
+  assert.deepEqual(s.chaves(), ["medicacao"]);
+});
+test("exclusão não confirma sucesso se não for possível verificar a leitura", () => {
+  const s = cheio();
+  s.read = () => ({ ok: false });
+  assert.equal(apagarTudo(s), false);
+});
+test("limite de backup conta bytes UTF-8, não apenas caracteres", () => {
+  const r = lerBackup("é".repeat(3 * 1024 * 1024), HOJE);
+  assert.equal(r.ok, false);
+  assert.match(r.erro, /grande demais/);
+});
+test("backup com nome de alimento de tipo inválido é recusado sem exceção", () => {
+  const r = lerBackup(JSON.stringify({ app: "nutri-jm", versao: 1, dados: { alimentos: [{ id: "x", nome: 123, categoria: "fat" }] } }), HOJE);
+  assert.equal(r.ok, false);
+  assert.match(r.erro, /Alimento/);
 });
