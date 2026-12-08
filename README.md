@@ -1,14 +1,13 @@
 # Nutri JM
 
 > **EN:** An offline-first PWA to track diet, macros, body composition, a shopping list and
-> GLP-1/GIP pen doses. Plain JavaScript, no build, no backend, no account: data never leaves the
-> device. Live at **https://nutri.jm.dev.br**.
+> GLP-1/GIP pen doses. Plain JavaScript, no build, no data backend, no account: app records stay in
+> browser storage; hosting may log access metadata. Live at **https://nutri.jm.dev.br**.
 
 > As informações apresentadas pelo aplicativo são registros e estimativas. Elas não
 > substituem avaliação de nutricionista, médico ou outro profissional de saúde.
 
-**Endereço:** https://nutri.jm.dev.br · **Versão:** 0.9.0 (pré-produção) · **Licença:** [MIT](LICENSE) · **Estado:** V1 da
-especificação completa, em validação para a v1.0.0
+**Endereço:** https://nutri.jm.dev.br · **Versão:** 1.0.0 · **Licença:** [MIT](LICENSE) · **Estado:** versão inicial de escopo definido; consulte os checks e a homologação da release.
 
 ## Problema
 
@@ -19,7 +18,7 @@ planilhas e anotações soltas, onde um erro de dose é caro.
 ## Solução
 
 Um app que abre no navegador do celular, **funciona offline depois do primeiro acesso** e guarda
-tudo no aparelho de quem usa (`localStorage`), sem login e sem envio de dado. Os cálculos são
+tudo no aparelho de quem usa (`localStorage`), sem login e sem envio dos registros ao backend do aplicativo. O armazenamento e os backups não são criptografados pelo app. Os cálculos são
 funções puras, testadas, e o app **só registra**: nunca sugere dose nem inventa valor nutricional.
 
 ## Funcionalidades
